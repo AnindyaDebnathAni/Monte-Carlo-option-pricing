@@ -1,189 +1,236 @@
 # Monte Carlo Option Pricing Project
 
-A comprehensive Python implementation of Monte Carlo simulation for pricing various types of financial options with **real-time market data** and an **interactive web UI**.
+A Python implementation of Monte Carlo simulation for pricing financial
+options, with **real-time market data**, an **interactive Streamlit UI**, a
+**Jupyter walkthrough**, and analytical Black-Scholes benchmarks.
 
 ## Features
 
-- **European Options**: Call and Put options with Black-Scholes comparison
-- **Asian Options**: Arithmetic average options (Call and Put)
-- **Barrier Options**: Up-and-out Call and Down-and-out Put options
-- **Vectorized Implementation**: Fast NumPy-based simulations
-- **Numba Acceleration**: Optional JIT-compiled version for maximum performance
-- **Real-Time Market Data**: Live stock prices from Yahoo Finance
-- **Interactive Web UI**: Streamlit dashboard for easy option pricing
-- **Comprehensive Visualization**: Price paths, histograms, convergence analysis
-- **Professional Code Structure**: Clean, modular design with type hints
+- **European options** — calls and puts, compared against Black-Scholes
+- **Asian options** — arithmetic-average calls and puts (no closed form)
+- **Barrier options** — up-and-out calls and down-and-out puts
+- **Reproducible simulations** — every run is controlled by a seed
+- **Continuous dividend yield** — supported in the engine, UI, and Black-Scholes
+- **Chunked simulation** — large path counts without allocating gigabytes
+- **Antithetic variates** — optional variance reduction
+- **Confidence intervals** — 95% CI and relative standard error
+- **Greeks** — delta, gamma, vega, theta, rho via bump-and-reprice
+- **NumPy + optional Numba** — the package works fine without Numba
+- **Live market data** — Yahoo Finance lookups, cached in the UI
+- **Interactive web UI** — Streamlit dashboard, theming, CSV result export
+- **Tests and CI** — pytest suite and GitHub Actions workflow
+
+> **Barrier caveat:** barriers are monitored at the simulation time steps
+> (discrete monitoring). With few steps the price is slightly biased. Asian
+> averages use the observation dates and exclude `S_0` by default; pass
+> `include_initial=True` for the alternative convention.
 
 ## Quick Start
 
-### 1. Install Dependencies
+### 1. Install dependencies
 
 ```bash
 pip install -r requirements.txt
+# or, for an editable install with test tooling:
+pip install -e ".[dev]"
+# optional JIT acceleration:
+pip install -e ".[speed]"
 ```
 
-### 2. Run the Web UI (Easiest Way!)
+### 2. Run the web UI
 
-**On Windows:**
-- Double-click `run_ui.bat` in the project folder
+**Windows:** double-click `run_ui.bat` or run `launch_ui.ps1`.
 
-**On Mac/Linux:**
+**macOS / Linux:**
+
 ```bash
 ./run_ui.sh
 ```
 
 **Or manually:**
+
 ```bash
 python -m streamlit run app.py
 ```
 
-The UI will open automatically at `http://localhost:8501`
+The UI opens at `http://localhost:8501`.
 
-### 3. Run Scripts
+### 3. Run the scripts
 
-**Live Market Data Pricing:**
 ```bash
-python live_market_pricing.py
-```
-
-**Examples with Hypothetical Data:**
-```bash
-python main.py
-```
-
-**Jupyter Notebook Analysis:**
-```bash
+python main.py                # examples with hypothetical data
+python live_market_pricing.py # live Yahoo Finance data
 jupyter notebook analysis.ipynb
+```
+
+### 4. Run the tests
+
+```bash
+pip install -e ".[dev]"
+pytest
 ```
 
 ## Project Structure
 
 ```
 .
-├── app.py                  # Interactive Streamlit web UI
+├── app.py                  # Streamlit web UI
 ├── main.py                 # Example usage with demo data
 ├── live_market_pricing.py  # Real-time market pricing
 ├── monte_carlo.py          # Core Monte Carlo pricing engine
 ├── models/
 │   ├── __init__.py
-│   └── option.py           # Option contract definitions
+│   └── option.py           # Option contract definitions and payoffs
 ├── utils/
 │   ├── __init__.py
 │   ├── black_scholes.py    # Black-Scholes analytical formulas
 │   ├── market_data.py      # Yahoo Finance data fetching
 │   └── plotting.py         # Visualization utilities
-├── analysis.ipynb          # Comprehensive Jupyter notebook
-├── requirements.txt        # Python dependencies
-├── run_ui.bat             # Windows batch launcher
-├── run_ui.sh              # Linux/Mac shell launcher
-├── launch_ui.ps1          # PowerShell launcher
-└── README.md              # This file
+├── tests/                  # pytest suite
+├── analysis.ipynb          # Jupyter walkthrough
+├── pyproject.toml          # Packaging, pytest and ruff configuration
+├── requirements.txt        # Runtime dependencies
+├── run_ui.bat              # Windows launcher
+├── run_ui.sh               # Linux/macOS launcher
+├── launch_ui.ps1           # PowerShell launcher
+└── README.md
 ```
 
-## Usage Examples
+## Usage
 
-### Web UI (Recommended)
-
-1. Run: `python -m streamlit run app.py`
-2. Select stock ticker (AAPL, MSFT, GOOGL, etc.)
-3. Adjust option parameters (strike, expiry, etc.)
-4. View pricing results and visualizations
-
-### Python Script
+### Python API
 
 ```python
 from models.option import EuropeanCall
 from monte_carlo import MonteCarloPricer
 from utils.black_scholes import black_scholes_call
 
-# Market parameters
-S0 = 100.0      # Spot price
-K = 100.0       # Strike price
-r = 0.05        # Risk-free rate
-sigma = 0.2     # Volatility
-T = 1.0         # Time to maturity
+S0, K, r, sigma, T = 100.0, 100.0, 0.05, 0.2, 1.0
 
-# Create option and pricer
 option = EuropeanCall(strike=K, maturity=T)
-pricer = MonteCarloPricer(spot_price=S0, risk_free_rate=r, volatility=sigma)
+pricer = MonteCarloPricer(
+    spot_price=S0,
+    risk_free_rate=r,
+    volatility=sigma,
+    seed=42,
+)
 
-# Price the option
-price, std_error, _ = pricer.price(option, n_paths=100000, n_steps=252)
-print(f"Option Price: ${price:.4f} ± ${std_error:.4f}")
+price, std_error, _ = pricer.price(option, n_paths=100_000, n_steps=252)
+print(f"Monte Carlo: ${price:.4f} ± ${std_error:.4f}")
+print(f"Black-Scholes: ${black_scholes_call(S0, K, T, r, sigma):.4f}")
 
-# Compare with Black-Scholes
-bs_price = black_scholes_call(S0, K, T, r, sigma)
-print(f"Black-Scholes Price: ${bs_price:.4f}")
+# Detailed result with a confidence interval
+result = pricer.price_detailed(option, n_paths=100_000, n_steps=252)
+print(result)
+
+# Greeks (bump-and-reprice with common random numbers)
+print(pricer.greeks(option, n_paths=50_000, n_steps=252))
 ```
 
-## Installation & Setup
+Useful options on `price`:
 
-### Requirements
-- Python 3.8+
-- Dependencies: numpy, matplotlib, scipy, numba, pandas, streamlit, yfinance
+| Argument | Meaning |
+|---|---|
+| `n_paths`, `n_steps` | Number of paths and time steps |
+| `use_numba` | Use the optional Numba path builder |
+| `return_paths` | Return the full `(n_paths, n_steps+1)` array (memory heavy) |
+| `antithetic` | Antithetic variates for variance reduction |
+| `chunk_size` | Paths per batch when paths are not returned |
 
-### Install All Dependencies
+### Web UI
 
-```bash
-pip install -r requirements.txt
-```
+1. Choose **Live Market Data** or **Manual Input**.
+2. Select the option type and parameters.
+3. Adjust paths, steps, seed, and antithetic sampling.
+4. Inspect price, 95% CI, standard error, paths, distribution, and convergence.
+5. Optionally compute Greeks and download the result as CSV.
 
 ## Mathematical Model
 
-The project uses **Geometric Brownian Motion (GBM)** under the risk-neutral measure:
+The project uses **Geometric Brownian Motion** under the risk-neutral measure,
+with a continuous dividend yield `q`:
 
-$$dS = r \cdot S \cdot dt + \sigma \cdot S \cdot dW$$
+$$dS = (r - q) S \, dt + \sigma S \, dW$$
 
-Discretized using Euler scheme:
+Discretized with the exact log-Euler scheme:
 
-$$S_{t+\Delta t} = S_t \cdot \exp\left((r - \frac{\sigma^2}{2})\Delta t + \sigma \sqrt{\Delta t} \cdot Z\right)$$
+$$S_{t+\Delta t} = S_t \exp\left((r - q - \tfrac{\sigma^2}{2})\Delta t + \sigma \sqrt{\Delta t}\, Z\right)$$
+
+The Monte Carlo price is the discounted mean payoff:
+
+$$\text{Price} = e^{-rT} \, \mathbb{E}[\text{Payoff}]$$
+
+and the standard error of the estimate is `sample_std / sqrt(n_paths)`.
 
 ## Option Types
 
-### European Options
-- **Call**: Payoff = max(S_T - K, 0)
-- **Put**: Payoff = max(K - S_T, 0)
+### European
 
-### Asian Options
-- **Call**: Payoff = max(A_T - K, 0) where A_T is arithmetic average
-- **Put**: Payoff = max(K - A_T, 0)
+- **Call**: `max(S_T - K, 0)`
+- **Put**: `max(K - S_T, 0)`
+- Closed-form Black-Scholes benchmark available.
 
-### Barrier Options
-- **Up-and-Out Call**: Payoff = max(S_T - K, 0) if max(S_t) < B, else 0
-- **Down-and-Out Put**: Payoff = max(K - S_T, 0) if min(S_t) > B, else 0
+### Asian (arithmetic average)
 
-## Performance
+- **Call**: `max(A_T - K, 0)`
+- **Put**: `max(K - A_T, 0)`
+- `A_T` is the average over observation dates (`S_0` excluded by default).
 
-The implementation includes two versions:
-- **NumPy**: Vectorized implementation (fast, readable)
-- **Numba**: JIT-compiled version (2-5x faster for large simulations)
+### Barrier
 
-Toggle Numba in the UI or use `use_numba=True` parameter.
+- **Up-and-out call**: payoff only if `max(S_t) < B`
+- **Down-and-out put**: payoff only if `min(S_t) > B`
+- Barriers are checked at each simulation step (discrete monitoring).
+
+## Performance Notes
+
+- The default NumPy implementation is fully vectorized and fast. Numba is
+  optional and can be faster for path-dependent payoffs (it accelerates path
+  construction, not the payoff arithmetic). Numba is listed in
+  `requirements.txt` for convenience, but the engine imports and runs without
+  it.
+- Without `return_paths`, the engine simulates in chunks and accumulates the
+  payoff statistics, so memory stays bounded.
+- European options use a terminal-price fast path and never allocate the full
+  path matrix.
+- When `return_paths=True`, the full matrix is returned; `500,000 × 253`
+  float64 values require roughly 1 GB.
+
+## Testing
+
+```bash
+pytest
+```
+
+The suite covers Black-Scholes values and put-call parity, option payoffs,
+reproducibility, chunked vs. full simulations, antithetic variance reduction,
+barrier edge cases, confidence intervals, Greeks, and volatility estimation.
 
 ## Real-Time Market Data
 
-The project fetches live data from **Yahoo Finance**:
-- Current stock prices
-- Historical volatility (1 year)
-- Daily trading volume
-- Price ranges
+Live data comes from **Yahoo Finance**:
 
-Supported tickers: AAPL, MSFT, GOOGL, AMZN, TSLA, META, NVDA, and any valid stock symbol
+- Current adjusted close
+- Historical volatility (default: 1 year, `ddof=1`)
+- Price range and average volume
 
-## Web UI Features
+Any valid ticker can be used. In the Streamlit app the data is cached for one
+hour to avoid repeated downloads. The risk-free rate is user-supplied
+(default 5%); it is not fetched automatically.
 
-- 📊 **Real-time data fetching** from Yahoo Finance
-- 🎯 **Interactive parameter controls** for all option types
-- 📈 **Live price visualizations** (paths, distributions, convergence)
-- ⚡ **Numba acceleration toggle** for performance
-- 🔄 **Convergence analysis** with error plots
-- 💾 **Instant results** with Monte Carlo vs Black-Scholes comparison
+## Limitations
+
+- GBM assumes constant volatility and no jumps.
+- Barrier monitoring is discrete, not continuous.
+- American / early-exercise options are not implemented.
+- The risk-free rate is manual; there is no yield-curve bootstrap.
+- Greek estimates are finite-difference approximations and can be noisy for
+  path-dependent options.
 
 ## License
 
-This project is provided for educational purposes.
+MIT — see [LICENSE](LICENSE).
 
 ## Author
 
-Monte Carlo Option Pricing Project - 2025
-
+Monte Carlo Option Pricing Project — Anindya Debnath Ani

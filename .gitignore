@@ -26,6 +26,13 @@ Desktop.ini
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
 
+# Testing / tooling
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+
 # Generated images (re-generate via scripts)
 *.png
 

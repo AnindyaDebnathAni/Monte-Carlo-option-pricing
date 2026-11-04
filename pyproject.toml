@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "monte-carlo-option-pricing"
+version = "1.1.0"
+description = "Monte Carlo option pricing with live market data and a Streamlit dashboard"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Anindya Debnath Ani" }]
+keywords = [
+    "quantitative-finance",
+    "monte-carlo",
+    "options",
+    "derivatives",
+    "option-pricing",
+]
+dependencies = [
+    "numpy>=1.21",
+    "scipy>=1.7",
+    "matplotlib>=3.5",
+    "pandas>=1.3",
+    "yfinance>=0.2",
+    "plotly>=5.0",
+    "streamlit>=1.28",
+]
+
+[project.optional-dependencies]
+speed = ["numba>=0.56"]
+dev = ["pytest>=7.0", "ruff>=0.4"]
+notebook = ["jupyter>=1.0", "ipykernel>=6.0"]
+
+[tool.setuptools]
+packages = ["models", "utils"]
+py-modules = ["monte_carlo"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+extend-exclude = ["analysis.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+# E402: matplotlib.use() must run before pyplot is imported.
+# F841: demo scripts intentionally keep figure objects for readability.
+ignore = ["E402", "E501", "F841"]

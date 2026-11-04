@@ -5,18 +5,23 @@ This script demonstrates Monte Carlo option pricing using real-world
 stock market data fetched from Yahoo Finance.
 """
 
-import numpy as np
+import warnings
+
 import matplotlib
+import numpy as np
+
 matplotlib.use('Agg')  # Use non-interactive backend
 import matplotlib.pyplot as plt
-import warnings
-warnings.filterwarnings('ignore')  # Suppress all warnings
+
+# Suppress only the noisy third-party warnings we do not control.
+warnings.filterwarnings('ignore', category=FutureWarning)
+warnings.filterwarnings('ignore', category=DeprecationWarning)
 
 from models.option import EuropeanCall, EuropeanPut
 from monte_carlo import MonteCarloPricer
 from utils.black_scholes import black_scholes_call, black_scholes_put
-from utils.market_data import get_stock_parameters, get_multiple_stocks
-from utils.plotting import plot_comparison, plot_convergence
+from utils.market_data import get_multiple_stocks, get_stock_parameters
+from utils.plotting import plot_comparison
 
 
 def price_real_stock_option(ticker: str, strike: float, days_to_expiry: float):
@@ -41,7 +46,7 @@ def price_real_stock_option(ticker: str, strike: float, days_to_expiry: float):
         r = market_params['risk_free_rate']
         T = days_to_expiry / 365.0  # Convert days to years
         
-        print(f"\nOption Parameters:")
+        print("\nOption Parameters:")
         print(f"  Spot Price (Current): ${S0:.2f}")
         print(f"  Strike Price (K): ${strike:.2f}")
         print(f"  Days to Expiry: {days_to_expiry}")
@@ -54,7 +59,7 @@ def price_real_stock_option(ticker: str, strike: float, days_to_expiry: float):
         pricer = MonteCarloPricer(spot_price=S0, risk_free_rate=r, volatility=sigma, seed=42)
         
         # Price using Monte Carlo
-        print(f"\nPricing European Call using Monte Carlo...")
+        print("\nPricing European Call using Monte Carlo...")
         mc_call_price, mc_call_std, _ = pricer.price(
             option=call_option,
             n_paths=100000,
@@ -65,7 +70,7 @@ def price_real_stock_option(ticker: str, strike: float, days_to_expiry: float):
         # Price using Black-Scholes
         bs_call_price = black_scholes_call(S0, strike, T, r, sigma)
         
-        print(f"\nEuropean Call Results:")
+        print("\nEuropean Call Results:")
         print(f"  Monte Carlo Price: ${mc_call_price:.4f} ± ${mc_call_std:.4f}")
         print(f"  Black-Scholes Price: ${bs_call_price:.4f}")
         print(f"  Difference: ${abs(mc_call_price - bs_call_price):.4f} ({(abs(mc_call_price - bs_call_price)/bs_call_price)*100:.2f}%)")
@@ -81,7 +86,7 @@ def price_real_stock_option(ticker: str, strike: float, days_to_expiry: float):
         
         bs_put_price = black_scholes_put(S0, strike, T, r, sigma)
         
-        print(f"\nEuropean Put Results:")
+        print("\nEuropean Put Results:")
         print(f"  Monte Carlo Price: ${mc_put_price:.4f} ± ${mc_put_std:.4f}")
         print(f"  Black-Scholes Price: ${bs_put_price:.4f}")
         print(f"  Difference: ${abs(mc_put_price - bs_put_price):.4f} ({(abs(mc_put_price - bs_put_price)/bs_put_price)*100:.2f}%)")
@@ -89,10 +94,16 @@ def price_real_stock_option(ticker: str, strike: float, days_to_expiry: float):
         # Put-Call Parity Check
         parity_lhs = mc_call_price - mc_put_price
         parity_rhs = S0 - strike * np.exp(-r * T)
-        print(f"\nPut-Call Parity Check:")
+        # Both options use the same seed, so the gap is driven by the
+        # sampling error of the underlying, not by independent noise.
+        parity_tolerance = max(0.01, 3.0 * max(mc_call_std, mc_put_std))
+        print("\nPut-Call Parity Check:")
         print(f"  C - P = ${parity_lhs:.4f}")
         print(f"  S - K*e^(-r*T) = ${parity_rhs:.4f}")
-        print(f"  Parity holds: {abs(parity_lhs - parity_rhs) < 0.01}")
+        print(
+            f"  Parity holds within 3 SE (${parity_tolerance:.4f}): "
+            f"{abs(parity_lhs - parity_rhs) < parity_tolerance}"
+        )
         
         # Generate comparison plot
         fig = plot_comparison(mc_call_price, bs_call_price, mc_call_std, 
