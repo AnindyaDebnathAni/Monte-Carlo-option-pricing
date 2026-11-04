@@ -90,6 +90,7 @@ pytest
 ├── analysis.ipynb          # Jupyter walkthrough
 ├── pyproject.toml          # Packaging, pytest and ruff configuration
 ├── requirements.txt        # Runtime dependencies
+├── .streamlit/config.toml  # Base font and colour defaults
 ├── run_ui.bat              # Windows launcher
 ├── run_ui.sh               # Linux/macOS launcher
 ├── launch_ui.ps1           # PowerShell launcher
@@ -144,6 +145,11 @@ Useful options on `price`:
 3. Adjust paths, steps, seed, and antithetic sampling.
 4. Inspect price, 95% CI, standard error, paths, distribution, and convergence.
 5. Optionally compute Greeks and download the result as CSV.
+
+The dashboard ships with four themes — **Butterscotch**, **Light**,
+**Dark (Professional)** and **Dark (Pitch Black)** — selectable from the
+sidebar. The interface uses a sans-serif type scale (IBM Plex Sans, with a
+system fallback) and flat, solid accent colours throughout.
 
 ## Mathematical Model
 
